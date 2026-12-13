@@ -227,6 +227,27 @@ cover the timelock's delay plus `notice`, one day unless given, so the owner can
 `capChangeWarning(current, next)` (a cap set with another period starts a fresh window; to tighten a cap, lower
 the limit and keep the period).
 
+### Check a call adapter's targets before it is made
+
+An adapter's list never changes, so the moment to look at its target contracts is before `createCallAdapter`.
+`checkCallTargets(specs, o?)` is an optional, third-party check for that: it sends each unique target to the free
+scan by address of [Enclaus](https://enclaus.dev), which fetches the contract's verified source and tries candidate
+exploits against it on a fresh local chain. It runs only when you call it and never blocks a list.
+
+```ts
+import { checkCallTargets } from "@mortiseagentvault/sdk";
+
+const { checks, limits } = await checkCallTargets(specs);
+for (const c of checks) console.log(c.target, c.verdict, c.reason); // exploit-found, none-found or could-not-check
+```
+
+Every verdict carries `notProofSafe: true` and comes with `limits`. `none-found` means this search found no working
+exploit, not that the contract cannot be broken, and `exploit-found` is a reason to leave the target out and look
+closer. Only verified contracts can be checked; unverified targets come back `could-not-check`. The free check is
+capped per IP per day; `partnerKey` sends an Enclaus partner key for its own quota, and `scanUrl` points elsewhere.
+The service sees which addresses are checked, and the SDK tags its requests with `X-Enclaus-Client` so the service
+can count them. The exploit code is never returned.
+
 ## x402 payments
 
 The vault pays x402 resources through `MortiseX402Escrow`, which stands as the EIP-3009 payer and approves

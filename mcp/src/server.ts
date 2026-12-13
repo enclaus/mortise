@@ -13,6 +13,7 @@ import {
   callAdaptersOf,
   callFunction,
   callStepFor,
+  checkCallTargets,
   leaseStatus,
   minRate,
   mortise,
@@ -477,6 +478,28 @@ export function createServer(c: Connection, hide: (s: string) => string) {
           }),
         );
       }),
+  );
+
+  server.registerTool(
+    "mortise_check_targets",
+    {
+      title: "Check call targets",
+      description:
+        "An optional third-party check of contracts: each one goes to Enclaus's free scan by address, which reads the contract's verified source and tries candidate exploits on a fresh local chain. Give targets, or none to check every target of this agent's call adapters. Each comes back exploit-found, none-found or could-not-check, always with notProofSafe true and the limits: none-found does not show a contract cannot be broken. It sends nothing to the chain and changes nothing; the service sees the addresses checked. The free check is capped per IP per day.",
+      inputSchema: { targets: z.array(z.string().regex(/^0x[0-9a-fA-F]{40}$/)).max(16).optional().describe("contract addresses; omit for every target of this agent's call adapters") },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    ({ targets }) =>
+      (async () => {
+        let list = (targets ?? []) as Address[];
+        if (list.length === 0) {
+          const found = await withDeadline(callAdaptersOf(c.client, c.vault, c.agent, { scan: callScan }), TOOL_DEADLINE_MS, "the RPC did not answer in time");
+          const infos = await Promise.all(found.map((adapter) => callAdapterInfo(c.client, adapter, c.vault)));
+          list = infos.flatMap((info) => info.functions.map((f) => f.target));
+        }
+        if (list.length === 0) return { checks: [], note: "this agent has no call adapters, and no targets were given" };
+        return checkCallTargets(list.map((target) => ({ target })));
+      })().then(ok, fail),
   );
 
   server.registerTool(

@@ -164,6 +164,7 @@ test("an agent works through the tools, inside its limits", async () => {
     assert.deepEqual(names, [
       "mortise_balances",
       "mortise_call_adapters",
+      "mortise_check_targets",
       "mortise_execute",
       "mortise_min_rate",
       "mortise_pay_x402",
